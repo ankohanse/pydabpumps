@@ -140,7 +140,7 @@ async def test_login_seq(name, usr, pwd, exp_except, request):
     assert context.api.closed == False
     assert not context.api.login_active
     assert context.api.login_info is not None
-    assert context.api.login_info.login_method is None
+    assert context.api.login_info.login_method is not None
 
     with pytest.raises(DabPumpsAuthError):
         await context.api.login()
@@ -150,7 +150,7 @@ async def test_login_seq(name, usr, pwd, exp_except, request):
     assert context.api.closed == False
     assert not context.api.login_active
     assert context.api.login_info is not None
-    assert context.api.login_info.login_method is None
+    assert context.api.login_info.login_method is not None
 
     if exp_except is None:
         await context.api.login()
