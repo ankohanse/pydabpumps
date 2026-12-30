@@ -22,13 +22,12 @@ from urllib.parse import urlparse, parse_qs
 from uuid import UUID
 
 from .const import (
-    DABLIVE_APP_USER_AGENT,
     DABSSO_API_URL,
+    DCONNECT_WEB_URL,
     DCONNECT_API_URL,
     DCONNECT_API_DOMAIN,
     DCONNECT_ACCESS_TOKEN_COOKIE,
     DCONNECT_ACCESS_TOKEN_VALID,
-    DCONNECT_APP_USER_AGENT,
     DCONNECT_REFRESH_TOKEN_COOKIE,
     DCONNECT_REFRESH_TOKEN_VALID,
     DABCS_INIT_URL,
@@ -42,17 +41,11 @@ from .const import (
     H2D_APP_CLIENT_SECRET,
     H2D_APP_DABCS_AUTH,
     H2D_APP_REDIRECT_URI,
-    DABLIVE_APP_CLIENT_ID,
-    DABLIVE_APP_CLIENT_SECRET,
-    DABLIVE_APP_REDIRECT_URI,
-    DABLIVE_APP_DABCS_AUTH,
-    DCONNECT_APP_CLIENT_ID,
-    DCONNECT_APP_CLIENT_SECRET,
-    DCONNECT_APP_DABCS_AUTH,
+    H2D_APP_USER_AGENT,
     DCONNECT_WEB_CLIENT_ID,
     DCONNECT_WEB_CLIENT_SECRET,
     DCONNECT_WEB_REDIRECT_URI,
-    H2D_APP_USER_AGENT,
+    DCONNECT_WEB_USER_AGENT,
     LOGIN_DELAY_MIN,
     LOGIN_DELAY_MAX,
     LOGIN_DELAY_INC,
@@ -244,10 +237,7 @@ class AsyncDabPumpsBase:
             await self._read_persisted_info()
             
             methods = [DabPumpsLogin.ACCESS_TOKEN, DabPumpsLogin.REFRESH_TOKEN, DabPumpsLogin.H2D_APP]
-            # Remove other login methods, old obsolete list is:
-            #   methods = [DabPumpsLogin.ACCESS_TOKEN, DabPumpsLogin.REFRESH_TOKEN, self._login_info.login_method, DabPumpsLogin.H2D_APP, DabPumpsLogin.DABLIVE_APP, DabPumpsLogin.DCONNECT_APP]  
-            #
-            # DabPumpsLogin.DCONNECT_WEB was already removed because it does not support Wamp/Push data
+            # DabPumpsLogin.DCONNECT_WEB is not tried by default because it does not support Wamp/Push data
 
         for method in methods:
             try:
@@ -261,12 +251,6 @@ class AsyncDabPumpsBase:
                     case DabPumpsLogin.H2D_APP:
                         # Try the procedure of the H2D app (most up to date)
                         success = await self._login_dabsso(method)
-                    case DabPumpsLogin.DABLIVE_APP: 
-                        # Try the simplest method
-                        success = await self._login_dabsso(method)
-                    case DabPumpsLogin.DCONNECT_APP:
-                        # Try the method that uses 2 steps
-                        success = await self._login_dconnect_app()
                     case DabPumpsLogin.DCONNECT_WEB:
                         # Finally try the most complex and unreliable one
                         success = await self._login_dconnect_web()
@@ -468,17 +452,11 @@ class AsyncDabPumpsBase:
         openid_code_challenge = base64.urlsafe_b64encode(openid_hashed_verifier).decode('utf-8').rstrip('=')
 
         match method:
-            case DabPumpsLogin.DABLIVE_APP:
-                openid_client_id = DABLIVE_APP_CLIENT_ID
-                openid_client_secret = DABLIVE_APP_CLIENT_SECRET
-                openid_redirect_uri = DABLIVE_APP_REDIRECT_URI
-                user_agent = DABLIVE_APP_USER_AGENT
-
             case DabPumpsLogin.DCONNECT_WEB:    # Experimental in _login_dabsso()
                 openid_client_id = DCONNECT_WEB_CLIENT_ID
                 openid_client_secret = DCONNECT_WEB_CLIENT_SECRET
                 openid_redirect_uri = DCONNECT_WEB_REDIRECT_URI
-                user_agent = DCONNECT_APP_USER_AGENT
+                user_agent = DCONNECT_WEB_USER_AGENT
 
             case DabPumpsLogin.H2D_APP | _:
                 openid_client_id = H2D_APP_CLIENT_ID
@@ -625,69 +603,6 @@ class AsyncDabPumpsBase:
         return True
 
         
-    async def _login_dconnect_app(self) -> bool:
-        """Login to DAB Pumps via the method as used by the DConnect app"""
-
-        # Step 1: get authorization token
-        openid_client_id = DCONNECT_APP_CLIENT_ID
-        openid_client_secret = DCONNECT_APP_CLIENT_SECRET
-
-        context = f"login DConnect_app"
-        request = {
-            "method": "POST",
-            "url": DABSSO_API_URL + f"/auth/realms/dwt-group/protocol/openid-connect/token",
-            "headers": {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'User-Agent': DCONNECT_APP_USER_AGENT,
-            },
-            "data": {
-                'client_id': openid_client_id,
-                'client_secret': openid_client_secret,
-                'scope': 'openid',
-                'grant_type': 'password',
-                'username': self._username, 
-                'password': self._password 
-            },
-            "flags": {
-                'authorize': False,
-            },
-        }
-        
-        _LOGGER.debug(f"Try login with DConnect (app); authenticate '{self._username}'")
-        result = await self._send_request(context, request)
-
-        self._access_token_info = DabPumpsAccessTokenInfo(
-            token = self._validate_token( result.get('access_token') ),
-            expires_in = result.get('expires_in') or DCONNECT_ACCESS_TOKEN_VALID,
-            expiry = self._calculate_expiry( result.get('expires_in'), DCONNECT_ACCESS_TOKEN_VALID ),
-        )
-        self._refresh_token_info = DabPumpsRefreshTokenInfo(
-            token = self._validate_token( result.get('refresh_token') ),
-            expires_in = result.get('refresh_expires_in') or DCONNECT_REFRESH_TOKEN_VALID,
-            expiry = self._calculate_expiry( result.get('refresh_expires_in'), DCONNECT_REFRESH_TOKEN_VALID ),
-            client_id = openid_client_id,
-            client_secret = openid_client_secret,
-        )
-
-        if not self._access_token_info.token:
-            error = f"No tokens found in response from {request["url"]}"
-            _LOGGER.debug(error)    # logged as warning after last retry
-            raise DabPumpsAuthError(error)
-
-        # if we reach this point then the token was OK
-        self._login_info = DabPumpsLoginInfo(
-            login_method = DabPumpsLogin.DCONNECT_APP,
-            retry_schedule = utcnow() + timedelta(seconds=LOGIN_DELAY_MIN),
-            retry_count = 0,
-        )
-
-        # Persist the new token info if needed
-        await self._write_persisted_info()
-
-        _LOGGER.debug(f"Login succeeded using method {self._login_info.login_method}")
-        return True
-
-
     async def _login_dconnect_web(self) -> bool:
         """Login to DAB Pumps via the method as used by the DConnect website"""
 
@@ -695,7 +610,7 @@ class AsyncDabPumpsBase:
         context = f"login DConnect_web home"
         request = {
             "method": "GET",
-            "url": DCONNECT_API_URL,
+            "url": DCONNECT_WEB_URL,
             "flags": {
                 'authorize': False,
             },
@@ -981,7 +896,7 @@ class AsyncDabPumpsBase:
         # Retrieve data via REST request
         match self._login_info.fetch_method:
             case DabPumpsFetch.DABCS:    url = DABCS_API_URL + '/mobile/v1/installations?include=current_user_subscription'
-            case DabPumpsFetch.DCONNECT: url = DCONNECT_API_URL + '/api/v1/installation' # or DABPUMPS_API_URL + '/getInstallationList'
+            case DabPumpsFetch.DCONNECT: url = DCONNECT_API_URL + '/api/v1/gui/installation/list?lang=en' # or DABPUMPS_API_URL + '/getInstallationList'
             case _: 
                 return # not logged in
             
@@ -1756,13 +1671,14 @@ class AsyncDabPumpsBase:
         if not "headers" in request:
             request["headers"] = {}
 
-        if self._login_info.auth_method == DabPumpsAuth.HEADER and self._access_token_info.token and flags_authorize:
-            # Add authorization header
-            request["headers"]['Authorization'] = 'Bearer ' + self._access_token_info.token
+        if self._login_info.auth_method == DabPumpsAuth.HEADER:
+            if self._access_token_info.token and flags_authorize:
+                # Add authorization header
+                request["headers"]['Authorization'] = 'Bearer ' + self._access_token_info.token
 
-        if self._login_info.dabcs_auth:
-            request["headers"]['x-dabcs-auth'] = self._login_info.dabcs_auth
-            request["headers"]['x-dabcs-device'] = self._login_info.dabcs_device
+            if self._login_info.dabcs_auth: 
+                request["headers"]['x-dabcs-auth'] = self._login_info.dabcs_auth
+                request["headers"]['x-dabcs-device'] = self._login_info.dabcs_device
 
         if self._login_info.extra_headers:
             request["headers"].update(self._login_info.extra_headers)

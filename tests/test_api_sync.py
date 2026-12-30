@@ -10,6 +10,7 @@ from datetime import datetime
 from pydabpumps import (
     AsyncDabPumps,
     DabPumps,
+    DabPumpsLogin,
     DabPumpsAuthError,
     DabPumpsConnectError,
     DabPumpsError, 
@@ -59,66 +60,61 @@ def context():
     ctx.cleanup()
 
 
-# Commented out to reduce load on DAB Pumps auth service.
+# Some tests are commented out to reduce load on DAB Pumps auth service.
 # Most of tested functionality overlaps with test_login_seq()
 #
-# @pytest.mark.asyncio
-# @pytest.mark.usefixtures("context")
-# @pytest.mark.parametrize(
-#     "name, method, usr, pwd, exp_except",
-#     [
-#         ("ok",   None,                        TEST_USERNAME, TEST_PASSWORD, None),
-#         ("ok",   DabPumpsLogin.H2D_APP,       TEST_USERNAME, TEST_PASSWORD, None),
-#         # ("ok",   DabPumpsLogin.DABLIVE_APP,   TEST_USERNAME, TEST_PASSWORD, None),
-#         # ("ok",   DabPumpsLogin.DCONNECT_APP,  TEST_USERNAME, TEST_PASSWORD, None),
-#         # ("ok",   DabPumpsLogin.DCONNECT_WEB,  TEST_USERNAME, TEST_PASSWORD, None),
-#         ("fail", None,                        "dummy_usr",   "wrong_pwd",   DabPumpsAuthError),
-#         ("fail", DabPumpsLogin.H2D_APP,       "dummy_usr",   "wrong_pwd",   DabPumpsAuthError),
-#         # ("fail", DabPumpsLogin.DABLIVE_APP,   "dummy_usr",   "wrong_pwd",   DabPumpsAuthError),
-#         # ("fail", DabPumpsLogin.DCONNECT_APP,  "dummy_usr",   "wrong_pwd",   DabPumpsAuthError),
-#         # ("fail", DabPumpsLogin.DCONNECT_WEB,  "dummy_usr",   "wrong_pwd",   DabPumpsAuthError),
-#     ]
-# )
-# async def test_login(name, method, usr, pwd, exp_except, request):
-#     context = request.getfixturevalue("context")
-#     assert context.api is None
-#
-#     context.api = AsyncDabPumps(usr, pwd)
-#     assert context.api.closed == False
-#
-#     if exp_except is None:
-#         assert not context.api.login_active
-#         assert context.api.login_info is not None
-#         assert context.api.login_info.login_method is None
-#
-#         await context.api.login(method)
-#
-#         assert context.api.login_active
-#         assert context.api.login_info is not None
-#         assert context.api.login_info.login_method is not None
-#
-#         if method != DabPumpsLogin.DCONNECT_WEB:
-#             assert context.api.access_token_info is not None
-#             assert context.api.access_token_info.token is not None
-#             assert context.api.access_token_info.expiry > utcmin()
-#             assert context.api.refresh_token_info is not None
-#             assert context.api.refresh_token_info.token is not None
-#             assert context.api.refresh_token_info.expiry > utcmin()
-#
-#         assert context.api.install_map is not None
-#         assert context.api.device_map is not None
-#         assert context.api.device_config_map is not None
-#         assert context.api.device_state_map is not None
-#         assert context.api.string_map is not None
-#         assert len(context.api.install_map) == 0
-#         assert len(context.api.device_map) == 0
-#         assert len(context.api.device_config_map) == 0
-#         assert len(context.api.device_state_map) == 0
-#         assert len(context.api.string_map) == 0
-#
-#     else:
-#         with pytest.raises(exp_except):
-#             await context.api.login(method)
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("context")
+@pytest.mark.parametrize(
+    "name, method, usr, pwd, exp_except",
+    [
+        # ("ok",   None,                        TEST_USERNAME, TEST_PASSWORD, None),
+        # ("ok",   DabPumpsLogin.H2D_APP,       TEST_USERNAME, TEST_PASSWORD, None),
+        ("ok",   DabPumpsLogin.DCONNECT_WEB,  TEST_USERNAME, TEST_PASSWORD, None),
+        # ("fail", None,                        "dummy_usr",   "wrong_pwd",   DabPumpsAuthError),
+        # ("fail", DabPumpsLogin.H2D_APP,       "dummy_usr",   "wrong_pwd",   DabPumpsAuthError),
+        ("fail", DabPumpsLogin.DCONNECT_WEB,  "dummy_usr",   "wrong_pwd",   DabPumpsAuthError),
+    ]
+)
+def test_login(name, method, usr, pwd, exp_except, request):
+    context = request.getfixturevalue("context")
+    assert context.api is None
+
+    context.api = DabPumps(usr, pwd)
+    assert context.api.closed == False
+
+    if exp_except is None:
+        assert not context.api.login_active
+        assert context.api.login_info is not None
+
+        context.api.login(method)
+
+        assert context.api.login_active
+        assert context.api.login_info is not None
+        assert context.api.login_info.login_method is not None
+
+        if method != DabPumpsLogin.DCONNECT_WEB:
+            assert context.api.access_token_info is not None
+            assert context.api.access_token_info.token is not None
+            assert context.api.access_token_info.expiry > utcmin()
+            assert context.api.refresh_token_info is not None
+            assert context.api.refresh_token_info.token is not None
+            assert context.api.refresh_token_info.expiry > utcmin()
+
+        assert context.api.install_map is not None
+        assert context.api.device_map is not None
+        assert context.api.device_config_map is not None
+        assert context.api.device_state_map is not None
+        assert context.api.string_map is not None
+        assert len(context.api.install_map) == 0
+        assert len(context.api.device_map) == 0
+        assert len(context.api.device_config_map) == 0
+        assert len(context.api.device_state_map) == 0
+        assert len(context.api.string_map) == 0
+
+    else:
+        with pytest.raises(exp_except):
+            context.api.login(method)
 
 
 @pytest.mark.asyncio
@@ -177,14 +173,10 @@ def test_login_seq(name, usr, pwd, exp_except, request):
     [
         ("ok",  None,                        0, None),
         #("ok",  DabPumpsLogin.H2D_APP,       0, None),
-        #("ok",  DabPumpsLogin.DABLIVE_APP,   0, None),
-        #("ok",  DabPumpsLogin.DCONNECT_APP,  0, None),
-        #("ok",  DabPumpsLogin.DCONNECT_WEB,  0, None),
+        ("ok",  DabPumpsLogin.DCONNECT_WEB,  0, None),
         #
         #("24h", None,                        24*60, None),    # Run 1 full day
         #("24h", DabPumpsLogin.H2D_APP,       24*60, None),    # Run 1 full day
-        #("24h", DabPumpsLogin.DABLIVE_APP,   24*60, None),    # Run 1 full day
-        #("24h", DabPumpsLogin.DCONNECT_APP,  24*60, None),    # Run 1 full day
         #("24h", DabPumpsLogin.DCONNECT_WEB,  24*60, None),    # Run 1 full day
     ]
 )
@@ -330,14 +322,10 @@ def test_get_data(name, method, loop, exp_except, request):
     [
         ("ok",  None,                        0, True,  None),
         #("ok",  DabPumpsLogin.H2D_APP,       0, True,  None),
-        #("ok",  DabPumpsLogin.DABLIVE_APP,   0, True,  None),
-        #("ok",  DabPumpsLogin.DCONNECT_APP,  0, True,  None),
         #("ok",  DabPumpsLogin.DCONNECT_WEB,  0, False, None),
         #
         #("24h", None,                        24*60, True,  None),    # Run 1 full day
         #("24h", DabPumpsLogin.H2D_APP,       24*60, True,  None),    # Run 1 full day
-        #("24h", DabPumpsLogin.DABLIVE_APP,   24*60, True,  None),    # Run 1 full day
-        #("24h", DabPumpsLogin.DCONNECT_APP,  24*60, True,  None),    # Run 1 full day
         #("24h", DabPumpsLogin.DCONNECT_WEB,  24*60, False, None),    # Run 1 full day
     ]
 )
@@ -437,14 +425,6 @@ def test_push_data(name, method, loop, exp_push, exp_except, request):
         #(DabPumpsLogin.H2D_APP,       "PowerShowerDuration",     ["300","360"], "=",  None),
         #(DabPumpsLogin.H2D_APP,       "SleepModeEnable",         ["0", "1"],    "=",  None),
         #(DabPumpsLogin.H2D_APP,       "Identify",                ["1"],         None, None), # Falls back to None after STATUS_UPDATE_HOLD
-        #(DabPumpsLogin.DABLIVE_APP,   "PowerShowerBoost",        ["20","30"],   "=",  None),
-        #(DabPumpsLogin.DABLIVE_APP,   "PowerShowerDuration",     ["300","360"], "=",  None),
-        #(DabPumpsLogin.DABLIVE_APP,   "SleepModeEnable",         ["0", "1"],    "=",  None),
-        #(DabPumpsLogin.DABLIVE_APP,   "Identify",                ["1"],         None, None), # Falls back to None after STATUS_UPDATE_HOLD
-        #(DabPumpsLogin.DCONNECT_APP,  "PowerShowerBoost",        ["20","30"],   "=",  None),
-        #(DabPumpsLogin.DCONNECT_APP,  "PowerShowerDuration",     ["300","360"], "=",  None),
-        #(DabPumpsLogin.DCONNECT_APP,  "SleepModeEnable",         ["0", "1"],    "=",  None),
-        #(DabPumpsLogin.DCONNECT_APP,  "Identify",                ["1"],         None, None), # Falls back to None after STATUS_UPDATE_HOLD
         #(DabPumpsLogin.DCONNECT_WEB,  "PowerShowerBoost",        ["20","30"],   "=",  None),
         #(DabPumpsLogin.DCONNECT_WEB,  "PowerShowerDuration",     ["300","360"], "=",  None),
         #(DabPumpsLogin.DCONNECT_WEB,  "SleepModeEnable",         ["0", "1"],    "=",  None),
@@ -648,8 +628,6 @@ def test_set_data_by_value(method, key, lang, exp_value, exp_except, request):
     [
         (None,                        None),
         #(DabPumpsLogin.H2D_APP,       None),
-        #(DabPumpsLogin.DABLIVE_APP,   None),
-        #(DabPumpsLogin.DCONNECT_APP,  None),
         #(DabPumpsLogin.DCONNECT_WEB,  None),
     ]
 )
@@ -742,8 +720,6 @@ def test_strings(name, lang, exp_lang, request):
     [
         ("ok",  None,                        None),
         #("ok",  DabPumpsLogin.H2D_APP,       None),
-        #("ok",  DabPumpsLogin.DABLIVE_APP,   None),
-        #("ok",  DabPumpsLogin.DCONNECT_APP,  None),
         #("ok",  DabPumpsLogin.DCONNECT_WEB,  None),
     ]
 )

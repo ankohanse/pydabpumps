@@ -9,12 +9,9 @@ from typing import Any, ClassVar, Iterable, Mapping, Set
 
 from .const import (
     DABCS_API_DOMAIN,
-    DABLIVE_APP_DABCS_AUTH,
-    DABLIVE_APP_USER_AGENT,
     DCONNECT_API_DOMAIN,
-    DCONNECT_APP_DABCS_AUTH,
-    DCONNECT_APP_USER_AGENT,
     DCONNECT_WEB_DABCS_AUTH,
+    DCONNECT_WEB_USER_AGENT,
     H2D_APP_DABCS_AUTH,
     H2D_APP_USER_AGENT,
     utcnow,
@@ -52,8 +49,6 @@ class DabPumpsLogin(StrEnum):
     ACCESS_TOKEN = 'Access-Token'
     REFRESH_TOKEN = 'Refresh-Token'
     H2D_APP = 'H2D-app'                 # Uses DabCS with Authorization Header
-    DABLIVE_APP = 'DabLive-app'         # Uses DConnect with Authorization Header
-    DCONNECT_APP = 'DConnect-app'       # Uses DConnect with Authorization Header
     DCONNECT_WEB = 'DConnect-web'       # Uses DConnect with Cookie
 
 class DabPumpsFetch(StrEnum):
@@ -209,34 +204,28 @@ class DabPumpsLoginInfo:
     @property
     def fetch_method(self) -> DabPumpsFetch:
         match self.login_method:
-            case None:                  return None
-            case DabPumpsLogin.H2D_APP: return DabPumpsFetch.DABCS
-            case _:                     return DabPumpsFetch.DCONNECT
+            case DabPumpsLogin.H2D_APP:      return DabPumpsFetch.DABCS
+            case DabPumpsLogin.DCONNECT_WEB: return DabPumpsFetch.DCONNECT
+            case _:                          return None
 
     @property
     def auth_method(self) -> DabPumpsAuth:
         match self.login_method:
-            case None:                       return None
+            case DabPumpsLogin.H2D_APP:      return DabPumpsAuth.HEADER
             case DabPumpsLogin.DCONNECT_WEB: return DabPumpsAuth.COOKIE
-            case _:                          return DabPumpsAuth.HEADER
+            case _:                          return None
     
     @property
     def extra_headers(self) -> dict[str,str]:
         match self.login_method:
-            case None:                       return {}
             case DabPumpsLogin.H2D_APP:      return { 'User-Agent': H2D_APP_USER_AGENT }
-            case DabPumpsLogin.DABLIVE_APP:  return { 'User-Agent': DABLIVE_APP_USER_AGENT }
-            case DabPumpsLogin.DCONNECT_APP: return { "User-Agent": DCONNECT_APP_USER_AGENT }
-            case DabPumpsLogin.DCONNECT_WEB: return { "User-Agent": DCONNECT_APP_USER_AGENT }
+            case DabPumpsLogin.DCONNECT_WEB: return { "User-Agent": DCONNECT_WEB_USER_AGENT }
             case _:                          return {}
 
     @property
     def dabcs_auth(self) -> str:
         match self.login_method:
-            case None:                       return None
             case DabPumpsLogin.H2D_APP:      return H2D_APP_DABCS_AUTH
-            case DabPumpsLogin.DABLIVE_APP:  return DABLIVE_APP_DABCS_AUTH
-            case DabPumpsLogin.DCONNECT_APP: return DCONNECT_APP_DABCS_AUTH
             case DabPumpsLogin.DCONNECT_WEB: return DCONNECT_WEB_DABCS_AUTH
             case _:                          return None
 
