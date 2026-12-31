@@ -25,13 +25,16 @@ from pydabpumps import (
 )
 
 from . import TEST_USERNAME, TEST_PASSWORD
-from . import TEST_FRAMEWORK_ASYNC, TEST_FRAMEWORK_SYNC, TEST_FLAGS, PERSISTED_INFO_PATH
+from . import TEST_FRAMEWORK_ASYNC, TEST_FRAMEWORK_SYNC, TEST_FLAGS, PERSISTED_INFO_PATH_H2D_APP, PERSISTED_INFO_PATH_H2D_WEB
 
 _LOGGER = logging.getLogger(__name__)
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 
+
+METHOD_H2D_APP = [DabPumpsLogin.ACCESS_TOKEN, DabPumpsLogin.REFRESH_TOKEN, DabPumpsLogin.H2D_APP]
+METHOD_H2D_WEB = [DabPumpsLogin.ACCESS_TOKEN, DabPumpsLogin.REFRESH_TOKEN, DabPumpsLogin.H2D_WEB]
 
 class TestContext:
     def __init__(self):
@@ -60,58 +63,58 @@ async def context():
 # Some tests are commented out to reduce load on DAB Pumps auth service.
 # Most of tested functionality overlaps with test_login_seq()
 #
-@pytest.mark.asyncio
-@pytest.mark.usefixtures("context")
-@pytest.mark.parametrize(
-    "name, method, usr, pwd, exp_except",
-    [
-        # ("ok",   None,                        TEST_USERNAME, TEST_PASSWORD, None),
-        # ("ok",   DabPumpsLogin.H2D_APP,       TEST_USERNAME, TEST_PASSWORD, None),
-        ("ok",   DabPumpsLogin.DCONNECT_WEB,  TEST_USERNAME, TEST_PASSWORD, None),
-        # ("fail", None,                        "dummy_usr",   "wrong_pwd",   DabPumpsAuthError),
-        # ("fail", DabPumpsLogin.H2D_APP,       "dummy_usr",   "wrong_pwd",   DabPumpsAuthError),
-        ("fail", DabPumpsLogin.DCONNECT_WEB,  "dummy_usr",   "wrong_pwd",   DabPumpsAuthError),
-    ]
-)
-async def test_login(name, method, usr, pwd, exp_except, request):
-    context = request.getfixturevalue("context")
-    assert context.api is None
+# @pytest.mark.asyncio
+# @pytest.mark.usefixtures("context")
+# @pytest.mark.parametrize(
+#     "name, method, usr, pwd, exp_except",
+#     [
+#         # pytest.param(("ok",   None,                   TEST_USERNAME, TEST_PASSWORD, None, id="ok, None"),
+#         # pytest.param(("ok",   DabPumpsLogin.H2D_APP,  TEST_USERNAME, TEST_PASSWORD, None, id="ok, H2D_APP"),
+#         # pytest.param(("ok",   DabPumpsLogin.H2D_WEB,  TEST_USERNAME, TEST_PASSWORD, None, id="ok, H2D_WEB"),
+#         # pytest.param(("fail", None,                   "dummy_usr",   "wrong_pwd",   DabPumpsAuthError, id="fail, None"),
+#         # pytest.param(("fail", DabPumpsLogin.H2D_APP,  "dummy_usr",   "wrong_pwd",   DabPumpsAuthError, id="fail, H2D_APP"),
+#         # pytest.param(("fail", DabPumpsLogin.H2D_WEB,  "dummy_usr",   "wrong_pwd",   DabPumpsAuthError, id="fail, H2D_WEB"),
+#     ]
+# )
+# async def test_login(name, method, usr, pwd, exp_except, request):
+#     context = request.getfixturevalue("context")
+#     assert context.api is None
 
-    context.api = AsyncDabPumps(usr, pwd)
-    assert context.api.closed == False
+#     context.api = AsyncDabPumps(usr, pwd)
+#     assert context.api.closed == False
 
-    if exp_except is None:
-        assert not context.api.login_active
-        assert context.api.login_info is not None
+#     if exp_except is None:
+#         assert not context.api.login_active
+#         assert context.api.login_info is not None
 
-        await context.api.login(method)
+#         await context.api.login(method)
 
-        assert context.api.login_active
-        assert context.api.login_info is not None
-        assert context.api.login_info.login_method is not None
+#         assert context.api.login_active
+#         assert context.api.login_info is not None
+#         assert context.api.login_info.login_method is not None
 
-        if method != DabPumpsLogin.DCONNECT_WEB:
-            assert context.api.access_token_info is not None
-            assert context.api.access_token_info.token is not None
-            assert context.api.access_token_info.expiry > utcmin()
-            assert context.api.refresh_token_info is not None
-            assert context.api.refresh_token_info.token is not None
-            assert context.api.refresh_token_info.expiry > utcmin()
+#         if method != DabPumpsLogin.H2D_WEB:
+#             assert context.api.access_token_info is not None
+#             assert context.api.access_token_info.token is not None
+#             assert context.api.access_token_info.expiry > utcmin()
+#             assert context.api.refresh_token_info is not None
+#             assert context.api.refresh_token_info.token is not None
+#             assert context.api.refresh_token_info.expiry > utcmin()
 
-        assert context.api.install_map is not None
-        assert context.api.device_map is not None
-        assert context.api.device_config_map is not None
-        assert context.api.device_state_map is not None
-        assert context.api.string_map is not None
-        assert len(context.api.install_map) == 0
-        assert len(context.api.device_map) == 0
-        assert len(context.api.device_config_map) == 0
-        assert len(context.api.device_state_map) == 0
-        assert len(context.api.string_map) == 0
+#         assert context.api.install_map is not None
+#         assert context.api.device_map is not None
+#         assert context.api.device_config_map is not None
+#         assert context.api.device_state_map is not None
+#         assert context.api.string_map is not None
+#         assert len(context.api.install_map) == 0
+#         assert len(context.api.device_map) == 0
+#         assert len(context.api.device_config_map) == 0
+#         assert len(context.api.device_state_map) == 0
+#         assert len(context.api.string_map) == 0
 
-    else:
-        with pytest.raises(exp_except):
-            await context.api.login(method)
+#     else:
+#         with pytest.raises(exp_except):
+#             await context.api.login(method)
 
 
 @pytest.mark.asyncio
@@ -119,7 +122,7 @@ async def test_login(name, method, usr, pwd, exp_except, request):
 @pytest.mark.parametrize(
     "name, usr, pwd, exp_except",
     [
-        ("login multi", TEST_USERNAME, TEST_PASSWORD, None),
+        pytest.param("login multi", TEST_USERNAME, TEST_PASSWORD, None, id="login_multi"),
     ]
 )
 async def test_login_seq(name, usr, pwd, exp_except, request):
@@ -168,20 +171,22 @@ async def test_login_seq(name, usr, pwd, exp_except, request):
 @pytest.mark.parametrize(
     "name, method, loop, exp_except",
     [
-        ("ok",  None,                        0, None),
-        #("ok",  DabPumpsLogin.H2D_APP,       0, None),
-        ("ok",  DabPumpsLogin.DCONNECT_WEB,  0, None),
+        pytest.param("ok",  None,            0, None, id="ok, None"),
+        pytest.param("ok",  METHOD_H2D_APP,  0, None, id="ok, H2D_app"),
+        pytest.param("ok",  METHOD_H2D_WEB,  0, None, id="ok, H2D_web"),
         #
-        #("24h", None,                        24*60, None),    # Run 1 full day
-        #("24h", DabPumpsLogin.H2D_APP,       24*60, None),    # Run 1 full day
-        #("24h", DabPumpsLogin.DCONNECT_WEB,  24*60, None),    # Run 1 full day
+        #pytest.param("24h", None,            24*60, None, id="24h, None"),    # Run 1 full day
+        #pytest.param("24h", METHOD_H2D_APP,  24*60, None, id="24h, H2D_app"), # Run 1 full day
+        #pytest.param("24h", METHOD_H2D_WEB,  24*60, None, id="24h, H2D_web"), # Run 1 full day
     ]
 )
 async def test_get_data(name, method, loop, exp_except, request):
 
     # Use cached token if possible to reduce load on DAB Pumps auth server
+    persisted_info_path = PERSISTED_INFO_PATH_H2D_APP if method != DabPumpsLogin.H2D_WEB else PERSISTED_INFO_PATH_H2D_WEB
+    
     context = request.getfixturevalue("context")
-    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=PERSISTED_INFO_PATH, flags=TEST_FLAGS)
+    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=persisted_info_path, flags=TEST_FLAGS)
     assert context.api.closed == False
 
     # Try set diagnostics callback function
@@ -317,19 +322,21 @@ async def test_get_data(name, method, loop, exp_except, request):
 @pytest.mark.parametrize(
     "name, method, loop, exp_push, exp_except",
     [
-        ("ok",  None,                        0, True,  None),
-        #("ok",  DabPumpsLogin.H2D_APP,       0, True,  None),
-        #("ok",  DabPumpsLogin.DCONNECT_WEB,  0, False, None),
+        pytest.param("ok",  None,            0, True,  None, id="ok, None"),
+        pytest.param("ok",  METHOD_H2D_APP,  0, True,  None, id="ok, H2D_app"),
+        pytest.param("ok",  METHOD_H2D_WEB,  0, True,  None, id="ok, H2D_web"),
         #
-        #("24h", None,                        24*60, True,  None),    # Run 1 full day
-        #("24h", DabPumpsLogin.H2D_APP,       24*60, True,  None),    # Run 1 full day
-        #("24h", DabPumpsLogin.DCONNECT_WEB,  24*60, False, None),    # Run 1 full day
+        #pytest.param("24h", None,            24*60, True,  None, id="24h, None"),    # Run 1 full day
+        #pytest.param("24h", METHOD_H2D_APP,  24*60, True,  None, id="24h, H2D_app"), # Run 1 full day
+        #pytest.param("24h", METHOD_H2D_WEB,  24*60, True, None, id="24h, H2D_web"), # Run 1 full day
     ]
 )
 async def test_push_data(name, method, loop, exp_push, exp_except, request):
     # Use cached token if possible to reduce load on DAB Pumps auth server
+    persisted_info_path = PERSISTED_INFO_PATH_H2D_APP if method != DabPumpsLogin.H2D_WEB else PERSISTED_INFO_PATH_H2D_WEB
+
     context = request.getfixturevalue("context")
-    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=PERSISTED_INFO_PATH, flags=TEST_FLAGS)
+    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=persisted_info_path, flags=TEST_FLAGS)
     assert context.api.closed == False
 
     # Try set diagnostics callback function
@@ -414,24 +421,26 @@ async def test_push_data(name, method, loop, exp_push, exp_except, request):
 @pytest.mark.parametrize(
     "method, key, codes, exp_code, exp_except",
     [
-        (None,                        "PowerShowerBoost",        ["20","30"],   "=",  None),
-        (None,                        "PowerShowerDuration",     ["300","360"], "=",  None),
-        (None,                        "SleepModeEnable",         ["0", "1"],    "=",  None),
-        (None,                        "Identify",                ["1"],         None, None), # Falls back to None after STATUS_UPDATE_HOLD
-        #(DabPumpsLogin.H2D_APP,       "PowerShowerBoost",        ["20","30"],   "=",  None),
-        #(DabPumpsLogin.H2D_APP,       "PowerShowerDuration",     ["300","360"], "=",  None),
-        #(DabPumpsLogin.H2D_APP,       "SleepModeEnable",         ["0", "1"],    "=",  None),
-        #(DabPumpsLogin.H2D_APP,       "Identify",                ["1"],         None, None), # Falls back to None after STATUS_UPDATE_HOLD
-        #(DabPumpsLogin.DCONNECT_WEB,  "PowerShowerBoost",        ["20","30"],   "=",  None),
-        #(DabPumpsLogin.DCONNECT_WEB,  "PowerShowerDuration",     ["300","360"], "=",  None),
-        #(DabPumpsLogin.DCONNECT_WEB,  "SleepModeEnable",         ["0", "1"],    "=",  None),
-        #(DabPumpsLogin.DCONNECT_WEB,  "Identify",                ["1"],         None, None), # Falls back to None after STATUS_UPDATE_HOLD
+        pytest.param(None,            "PowerShowerBoost",        ["20","30"],   "=",  None, id="None, PowerShowerBoost"),
+        pytest.param(None,            "PowerShowerDuration",     ["300","360"], "=",  None, id="None, PowerShowerDuration"),
+        pytest.param(None,            "SleepModeEnable",         ["0", "1"],    "=",  None, id="None, SleepModeEnable"),
+        pytest.param(None,            "Identify",                ["1"],         None, None, id="None, Identify"),           # Falls back to None after STATUS_UPDATE_HOLD
+        pytest.param(METHOD_H2D_APP,  "PowerShowerBoost",        ["20","30"],   "=",  None, id="H2D_web, PowerShowerBoost"),
+        pytest.param(METHOD_H2D_APP,  "PowerShowerDuration",     ["300","360"], "=",  None, id="H2D_web, PowerShowerDuration"),
+        pytest.param(METHOD_H2D_APP,  "SleepModeEnable",         ["0", "1"],    "=",  None, id="H2D_web, SleepModeEnable"),
+        pytest.param(METHOD_H2D_APP,  "Identify",                ["1"],         None, None, id="H2D_web, Identify"),           # Falls back to None after STATUS_UPDATE_HOLD
+        pytest.param(METHOD_H2D_WEB,  "PowerShowerBoost",        ["20","30"],   "=",  None, id="H2D_web, PowerShowerBoost"),
+        pytest.param(METHOD_H2D_WEB,  "PowerShowerDuration",     ["300","360"], "=",  None, id="H2D_web, PowerShowerDuration"),
+        pytest.param(METHOD_H2D_WEB,  "SleepModeEnable",         ["0", "1"],    "=",  None, id="H2D_web, SleepModeEnable"),
+        pytest.param(METHOD_H2D_WEB,  "Identify",                ["1"],         None, None, id="H2D_web, Identify"),           # Falls back to None after STATUS_UPDATE_HOLD
     ]
 )
 async def test_set_data_by_code(method, key, codes, exp_code, exp_except, request):
     # Use cached token if possible to reduce load on DAB Pumps auth server
+    persisted_info_path = PERSISTED_INFO_PATH_H2D_APP if method != DabPumpsLogin.H2D_WEB else PERSISTED_INFO_PATH_H2D_WEB
+        
     context = request.getfixturevalue("context")
-    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=PERSISTED_INFO_PATH, flags=TEST_FLAGS)
+    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=persisted_info_path, flags=TEST_FLAGS)
     assert context.api.closed == False
 
     # Login and get install list
@@ -523,14 +532,14 @@ async def test_set_data_by_code(method, key, codes, exp_code, exp_except, reques
 @pytest.mark.parametrize(
     "method, key, lang, exp_value, exp_except",
     [
-        (None, "SleepModeEnable",    "en", "=", None),
-        (None, "SleepModeEnable",    "nl", "=", None),
+        pytest.param(None, "SleepModeEnable",    "en", "=", None, id="None, SleepModeEnable, en"),
+        pytest.param(None, "SleepModeEnable",    "nl", "=", None, id="None, SleepModeEnable, nl"),
     ]
 )
 async def test_set_data_by_value(method, key, lang, exp_value, exp_except, request):
     # Use cached token if possible to reduce load on DAB Pumps auth server
     context = request.getfixturevalue("context")
-    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=PERSISTED_INFO_PATH, flags=TEST_FLAGS)
+    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=PERSISTED_INFO_PATH_H2D_APP, flags=TEST_FLAGS)
     assert context.api.closed == False
 
     # Login and get install list
@@ -623,15 +632,17 @@ async def test_set_data_by_value(method, key, lang, exp_value, exp_except, reque
 @pytest.mark.parametrize(
     "method, exp_except",
     [
-        (None,                        None),
-        #(DabPumpsLogin.H2D_APP,       None),
-        #(DabPumpsLogin.DCONNECT_WEB,  None),
+        pytest.param(None,            None, id="None"),
+        pytest.param(METHOD_H2D_APP,  None, id="H2D_app"),
+        pytest.param(METHOD_H2D_WEB,  None, id="H2D_web"),
     ]
 )
 async def test_set_role(method, exp_except, request):
     # Use cached token if possible to reduce load on DAB Pumps auth server
+    persisted_info_path = PERSISTED_INFO_PATH_H2D_APP if method != DabPumpsLogin.H2D_WEB else PERSISTED_INFO_PATH_H2D_WEB
+            
     context = request.getfixturevalue("context")
-    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=PERSISTED_INFO_PATH, flags=TEST_FLAGS)
+    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=persisted_info_path, flags=TEST_FLAGS)
     assert context.api.closed == False
 
     # Login and get install list
@@ -691,9 +702,9 @@ async def test_set_role(method, exp_except, request):
 @pytest.mark.parametrize(
     "name, lang, exp_lang",
     [
-        ("strings en", 'en', 'en'),
-        ("strings nl", 'nl', 'nl'),
-        ("strings xx", 'xx', 'en'),
+        pytest.param("strings en", 'en', 'en', id="en"),
+        pytest.param("strings nl", 'nl', 'nl', id="nl"),
+        pytest.param("strings xx", 'xx', 'en', id="xx"),
     ]
 )
 async def test_strings(name, lang, exp_lang, request):
@@ -715,15 +726,17 @@ async def test_strings(name, lang, exp_lang, request):
 @pytest.mark.parametrize(
     "name, method, exp_except",
     [
-        ("ok",  None,                        None),
-        #("ok",  DabPumpsLogin.H2D_APP,       None),
-        #("ok",  DabPumpsLogin.DCONNECT_WEB,  None),
+        pytest.param("ok",  None,            None, id="None"),
+        pytest.param("ok",  METHOD_H2D_APP,  None, id="H2D_app"),
+        pytest.param("ok",  METHOD_H2D_WEB,  None, id="H2D_web"),
     ]
 )
 async def test_callbacks(name, method, exp_except, request):
     # Use cached token if possible to reduce load on DAB Pumps auth server
+    persisted_info_path = PERSISTED_INFO_PATH_H2D_APP if method != DabPumpsLogin.H2D_WEB else PERSISTED_INFO_PATH_H2D_WEB
+                
     context = request.getfixturevalue("context")
-    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=PERSISTED_INFO_PATH, flags=TEST_FLAGS)
+    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=persisted_info_path, flags=TEST_FLAGS)
     assert context.api.closed == False
 
     # Set diagnostics callback functions
@@ -773,13 +786,17 @@ async def test_callbacks(name, method, exp_except, request):
 @pytest.mark.parametrize(
     "name, method, exp_except",
     [
-        ("ok",  None,                        None),
+        pytest.param("ok",  None,            None, id="None"),
+        pytest.param("ok",  METHOD_H2D_APP,  None, id="H2D_app"),
+        pytest.param("ok",  METHOD_H2D_WEB,  None, id="H2D_web"),
     ]
 )
 async def test_token_reuse(name, method, exp_except, request):
     # Use cached token if possible to reduce load on DAB Pumps auth server
+    persisted_info_path = PERSISTED_INFO_PATH_H2D_APP if method != DabPumpsLogin.H2D_WEB else PERSISTED_INFO_PATH_H2D_WEB
+                    
     context = request.getfixturevalue("context")
-    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=PERSISTED_INFO_PATH, flags=TEST_FLAGS)
+    context.api = AsyncDabPumps(TEST_USERNAME, TEST_PASSWORD, persisted_info_path=persisted_info_path, flags=TEST_FLAGS)
     assert context.api.closed == False
 
     # Set login info, token and diagnostics callback functions
@@ -843,12 +860,12 @@ async def test_token_reuse(name, method, exp_except, request):
 @pytest.mark.parametrize(
     "name, attr, exp_id",
     [
-        ("multi", ['abc', 'DEF', '123'], 'abc_def_123'),
-        ("spaces", ['abc DEF', '123'], 'abc_def_123'),
-        ("underscore", ['abc_DEF', '123'], 'abc_def_123'),
-        ('ignored start', ['@%^_DEF', '123'], '_def_123'),
-        ('ignored mid', ['@bc_DE#', '123'], 'bc_de_123'),
-        ('ignored end', ['abc_DEF', '!&'], 'abc_def_'),
+        pytest.param("multi",         ['abc', 'DEF', '123'], 'abc_def_123'),
+        pytest.param("spaces",        ['abc DEF', '123'],    'abc_def_123'),
+        pytest.param("underscore",    ['abc_DEF', '123'],    'abc_def_123'),
+        pytest.param('ignored start', ['@%^_DEF', '123'],    '_def_123'   ),
+        pytest.param('ignored mid',   ['@bc_DE#', '123'],    'bc_de_123'  ),
+        pytest.param('ignored end',   ['abc_DEF', '!&'],     'abc_def_'   ),
     ]
 )
 def test_create_id(name, attr, exp_id, request):

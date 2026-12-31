@@ -20,8 +20,8 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
-TEST_USERNAME = "fill in your DConnect username here"
-TEST_PASSWORD = "fill in your DConnect password here"
+TEST_USERNAME = "fill in your H2D username here"
+TEST_PASSWORD = "fill in your H2D password here"
 #
 # Comment out the line below if username and password are set above
 from pydabpumps.data import DabPumpsStatusCode

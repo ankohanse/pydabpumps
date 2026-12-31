@@ -5,8 +5,6 @@ import logging
 _LOGGER: logging.Logger = logging.getLogger(__package__)
 
 DABSSO_API_URL = "https://dabsso.dabpumps.com"
-DABSSO_ACCESS_TOKEN_VALID = 5*60  # 5 minutes in seconds
-DABSSO_REFRESH_TOKEN_VALID = 30*24*60*60 # 30 days in seconds
 
 # DABCS is used for H2D_APP
 DABCS_API_URL = "https://api.eu.dabcs.it"
@@ -15,10 +13,10 @@ DABCS_INIT_URL = DABCS_API_URL + "/mobile/v1/initialconfig"
 DABCS_ACCESS_TOKEN_VALID = 5*60  # 5 minutes in seconds
 DABCS_REFRESH_TOKEN_VALID = 30*24*60*60 # 30 days in seconds
 
-# DCONNECT is used for DCONNECT_WEB
-DCONNECT_WEB_URL = "https://dconnect.dabpumps.com"
-DCONNECT_API_URL = "https://dconnect.dabpumps.com"  # "https://h2d.dabpumps.com"
-DCONNECT_API_DOMAIN = "dconnect.dabpumps.com"
+# DCONNECT is used for H2D_WEB
+DCONNECT_WEB_URL = "https://h2d.dabpumps.com/sso?camefrom=https://h2d.dabpumps.com/"
+DCONNECT_API_URL = "https://h2d.dabpumps.com"
+DCONNECT_API_DOMAIN = "h2d.dabpumps.com"
 DCONNECT_ACCESS_TOKEN_COOKIE = "dabcsauthtoken"
 DCONNECT_ACCESS_TOKEN_VALID = 5*60  # 5 minutes in seconds
 DCONNECT_REFRESH_TOKEN_COOKIE = "dabcsrefreshtoken"
@@ -30,11 +28,11 @@ H2D_APP_REDIRECT_URI = 'dabiopapp://Welcome'
 H2D_APP_DABCS_AUTH = "vwLbTh3HKJdjHRHzdEHen43PyffAc9gK"
 H2D_APP_USER_AGENT = 'DabIopApp/1.8.6' 
 
-DCONNECT_WEB_CLIENT_ID =  'DWT-Dconnect'
-DCONNECT_WEB_CLIENT_SECRET = None
-DCONNECT_WEB_REDIRECT_URI = 'https://dconnect.dabpumps.com/sso?cameFrom=/dashboard&auth_callback=1'
-DCONNECT_WEB_DABCS_AUTH = "vwLbTh3HKJdjHRHzdEHen43PyffAc9gK"
-DCONNECT_WEB_USER_AGENT = 'Dalvik/2.1.0 (Linux; U; Android 9; SM-G935F Build/PI)' # DConnect/2.13.1'
+H2D_WEB_CLIENT_ID =  'DWT-Dconnect'
+H2D_WEB_CLIENT_SECRET = None
+H2D_WEB_REDIRECT_URI = 'https://h2d.dabpumps.com/sso?cameFrom=https://h2d.dabpumps.com/&auth_callback=1'
+H2D_WEB_DABCS_AUTH = "vwLbTh3HKJdjHRHzdEHen43PyffAc9gK"
+H2D_WEB_USER_AGENT = 'Dalvik/2.1.0 (Linux; U; Android 9; SM-G935F Build/PI)' # DConnect/2.13.1'
 
 LOGIN_DELAY_MIN = 10*60 # 10 minutes in seconds
 LOGIN_DELAY_MAX = 30*60 # 30 minutes in seconds

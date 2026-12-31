@@ -7,6 +7,8 @@
 # Custom for this project
 _data/
 .persisted_info.json
+.persisted_info_app.json
+.persisted_info_web.json
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

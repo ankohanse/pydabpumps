@@ -35,17 +35,15 @@ from .const import (
     DABCS_API_DOMAIN,
     DABCS_ACCESS_TOKEN_VALID,
     DABCS_REFRESH_TOKEN_VALID,
-    DABSSO_ACCESS_TOKEN_VALID,
-    DABSSO_REFRESH_TOKEN_VALID,
     H2D_APP_CLIENT_ID,
     H2D_APP_CLIENT_SECRET,
     H2D_APP_DABCS_AUTH,
     H2D_APP_REDIRECT_URI,
     H2D_APP_USER_AGENT,
-    DCONNECT_WEB_CLIENT_ID,
-    DCONNECT_WEB_CLIENT_SECRET,
-    DCONNECT_WEB_REDIRECT_URI,
-    DCONNECT_WEB_USER_AGENT,
+    H2D_WEB_CLIENT_ID,
+    H2D_WEB_CLIENT_SECRET,
+    H2D_WEB_REDIRECT_URI,
+    H2D_WEB_USER_AGENT,
     LOGIN_DELAY_MIN,
     LOGIN_DELAY_MAX,
     LOGIN_DELAY_INC,
@@ -228,16 +226,16 @@ class AsyncDabPumpsBase:
         # For testing we can force to use a specific method
         error = None
         
+        # Try and read persisted tokens (once) so they can be checked in the steps below 
+        await self._read_persisted_info()
+            
         if isinstance(test_method, list):
             methods = test_method
         elif isinstance(test_method, str):
             methods = [test_method]
         else:
-            # Try and read persisted tokens (once) so they can be checked in the steps below 
-            await self._read_persisted_info()
-            
             methods = [DabPumpsLogin.ACCESS_TOKEN, DabPumpsLogin.REFRESH_TOKEN, DabPumpsLogin.H2D_APP]
-            # DabPumpsLogin.DCONNECT_WEB is not tried by default because it does not support Wamp/Push data
+            # DabPumpsLogin.H2D_WEB is not tried by default because it does not support Wamp/Push data
 
         for method in methods:
             try:
@@ -251,7 +249,7 @@ class AsyncDabPumpsBase:
                     case DabPumpsLogin.H2D_APP:
                         # Try the procedure of the H2D app (most up to date)
                         success = await self._login_dabsso(method)
-                    case DabPumpsLogin.DCONNECT_WEB:
+                    case DabPumpsLogin.H2D_WEB:
                         # Finally try the most complex and unreliable one
                         success = await self._login_dconnect_web()
                         # success = await self._login_dabsso(method)  # Experimental, does not work yet...
@@ -452,11 +450,11 @@ class AsyncDabPumpsBase:
         openid_code_challenge = base64.urlsafe_b64encode(openid_hashed_verifier).decode('utf-8').rstrip('=')
 
         match method:
-            case DabPumpsLogin.DCONNECT_WEB:    # Experimental in _login_dabsso()
-                openid_client_id = DCONNECT_WEB_CLIENT_ID
-                openid_client_secret = DCONNECT_WEB_CLIENT_SECRET
-                openid_redirect_uri = DCONNECT_WEB_REDIRECT_URI
-                user_agent = DCONNECT_WEB_USER_AGENT
+            case DabPumpsLogin.H2D_WEB:    # Experimental in _login_dabsso()
+                openid_client_id = H2D_WEB_CLIENT_ID
+                openid_client_secret = H2D_WEB_CLIENT_SECRET
+                openid_redirect_uri = H2D_WEB_REDIRECT_URI
+                user_agent = H2D_WEB_USER_AGENT
 
             case DabPumpsLogin.H2D_APP | _:
                 openid_client_id = H2D_APP_CLIENT_ID
@@ -574,12 +572,12 @@ class AsyncDabPumpsBase:
         self._access_token_info = DabPumpsAccessTokenInfo(
             token = self._validate_token( result.get('access_token') ),
             expires_in = result.get('expires_in') or default_access_expires_in,
-            expiry = self._calculate_expiry( result.get('expires_in'), DABSSO_ACCESS_TOKEN_VALID ),
+            expiry = self._calculate_expiry( result.get('expires_in'), default_access_expires_in ),
         )
         self._refresh_token_info = DabPumpsRefreshTokenInfo(
             token = self._validate_token( result.get('refresh_token') ),
             expires_in = result.get('refresh_expires_in') or default_refresh_expires_in,
-            expiry = self._calculate_expiry( result.get('refresh_expires_in'), DABSSO_REFRESH_TOKEN_VALID ),
+            expiry = self._calculate_expiry( result.get('refresh_expires_in'), default_refresh_expires_in ),
             client_id = openid_client_id,
             client_secret = openid_client_secret,
         )
@@ -603,11 +601,11 @@ class AsyncDabPumpsBase:
         return True
 
         
-    async def _login_dconnect_web(self) -> bool:
+    async def _login_h2d_web(self) -> bool:
         """Login to DAB Pumps via the method as used by the DConnect website"""
 
         # Step 1: get login url
-        context = f"login DConnect_web home"
+        context = f"login H2D_web home"
         request = {
             "method": "GET",
             "url": DCONNECT_WEB_URL,
@@ -616,7 +614,7 @@ class AsyncDabPumpsBase:
             },
         }
 
-        _LOGGER.debug(f"Try login with DConnect (web); retrieve login page")
+        _LOGGER.debug(f"Try login with H2D (web); retrieve login page")
         text = await self._send_request(context, request)
         
         match = re.search(r'action\s?=\s?\"(.*?)\"', text, re.MULTILINE)
@@ -629,7 +627,7 @@ class AsyncDabPumpsBase:
             raise DabPumpsAuthError(error)
         
         # Step 2: Login
-        context = f"login DConnect_web login"
+        context = f"login H2D_web login"
         request = {
             "method": "POST",
             "url": match.group(1).replace('\\/', '/').replace('&amp;', '&'),
@@ -645,11 +643,13 @@ class AsyncDabPumpsBase:
             },
         }
         
-        _LOGGER.debug(f"Try login with DConnect (web); authenticate '{self._username}'")
+        _LOGGER.debug(f"Try login with H2D (web); authenticate '{self._username}'")
         await self._send_request(context, request)
 
         # Verify the client access_token cookie has been set
         access_token = self._http_client.cookies.get(name=DCONNECT_ACCESS_TOKEN_COOKIE, domain=DCONNECT_API_DOMAIN)
+        refresh_token = self._http_client.cookies.get(name=DCONNECT_REFRESH_TOKEN_COOKIE, domain=DCONNECT_API_DOMAIN)
+
         if not access_token:
             error = f"No access token found in response from {request["url"]}"
             _LOGGER.debug(error)    # logged as warning after last retry
@@ -657,14 +657,13 @@ class AsyncDabPumpsBase:
 
         # if we reach this point without exceptions then login was successfull
         # Cookie for access_token is already set by the last call
-        # No need to remember access-token, we never need to pass it as header with this login method
         self._access_token_info = DabPumpsAccessTokenInfo(
-            token = access_token,
+            token = self._validate_token( access_token ),
             expires_in = None,
             expiry = datetime.max,  # Always let access-token expiry check succeed,
         )
         self._refresh_token_info = DabPumpsRefreshTokenInfo(
-            token = None,
+            token = self._validate_token( refresh_token ),
             expires_in = None,
             expiry = datetime.max, # Always let refresh-token expiry check succeed,
             client_id = None,
@@ -673,7 +672,7 @@ class AsyncDabPumpsBase:
 
         # Set other login parameters
         self._login_info = DabPumpsLoginInfo(
-            login_method = DabPumpsLogin.DCONNECT_WEB,
+            login_method = DabPumpsLogin.H2D_WEB,
             retry_schedule = utcnow() + timedelta(seconds=LOGIN_DELAY_MIN),
             retry_count = 0,
         )
@@ -699,8 +698,8 @@ class AsyncDabPumpsBase:
         except:
             return False
         
-        # User session works with all login methods, except DCONNECT_WEB or when not logged in
-        if self._login_info.login_method in [DabPumpsLogin.DCONNECT_WEB, None]:
+        # User session works with all login methods, except H2D_WEB or when not logged in
+        if self._login_info.login_method in [DabPumpsLogin.H2D_WEB, None]:
             return False
         
         # Step 1: start session
@@ -761,8 +760,8 @@ class AsyncDabPumpsBase:
         if not self._access_token_info.is_valid:
             return False
         
-        # User session works with all login methods, except DCONNECT_WEB or when not logged in
-        if self._login_info.login_method in [DabPumpsLogin.DCONNECT_WEB, None]:
+        # User session works with all login methods, except H2D_WEB or when not logged in
+        if self._login_info.login_method in [DabPumpsLogin.H2D_WEB, None]:
             return False
         
         try:
@@ -862,6 +861,13 @@ class AsyncDabPumpsBase:
             self._login_info = DabPumpsLoginInfo(**login_dict)
             self._access_token_info = DabPumpsAccessTokenInfo(**access_token_dict)
             self._refresh_token_info = DabPumpsRefreshTokenInfo(**refresh_token_dict)
+
+            if self._access_token_info.token is not None:
+                self._http_client.cookies.set(name=DCONNECT_ACCESS_TOKEN_COOKIE, domain=DCONNECT_API_DOMAIN, value=self._access_token_info.token)
+
+            if self._refresh_token_info.token is not None:
+                self._http_client.cookies.set(name=DCONNECT_REFRESH_TOKEN_COOKIE, domain=DCONNECT_API_DOMAIN, value=self._refresh_token_info.token)
+
         except:
             pass
 
@@ -918,12 +924,12 @@ class AsyncDabPumpsBase:
         # }
         # For DConnect:
         # {
-        #   "values": [     # or "rows": [
+        #   "installation_map": [     # or "rows": [
         #     { "name": "some_str", "installation_id": "some_guid", "user_role": "role", "contract_due_date": "2026-07-15T22:57:46.077Z", "contract_type": "STANDARD"... }
         #   ]
         # }
         install_map = {}
-        installations = raw.get('installations') or raw.get('values') or raw.get('rows') or []
+        installations = raw.get('installations') or raw.get('installation_map') or raw.get('rows') or []
         
         for install_idx, installation in enumerate(installations):
             
